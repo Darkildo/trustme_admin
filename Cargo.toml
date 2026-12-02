@@ -7,7 +7,6 @@ edition = "2024"
 anyhow = "1.0.104"
 argon2 = "0.6.0"
 axum = "0.8"
-axum-extra = { version = "0.12.6", features = ["cookie"] }
 chacha20poly1305 = "0.11.0"
 getrandom = "0.4.3"
 hex = "0.4.3"
@@ -24,7 +23,6 @@ subtle = "2.6.1"
 toml = "1"
 tokio = { version = "1.53.3", features = ["full"] }
 totp-rs = { version = "6.0.0", features = ["otpauth", "gen_secret"] }
-tower-http = { version = "0.7.1", features = ["set-header", "limit", "trace"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 trust_message_tcp = { git = "https://github.com/Darkildo/trustme_backend", tag = "v0.8.2" }
