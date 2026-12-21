@@ -27,22 +27,27 @@ pub type Settings = BTreeMap<String, u64>;
 /// С какой версии нода знает настройку. Незнакомое имя в `runtime.toml`
 /// нода не пропускает и отвергает весь файл, поэтому ноде старше такие
 /// настройки не отдаются: она остаётся на своём умолчании.
-const SINCE: &[(&str, Version)] = &[("queue_addressing_enabled", Version::new(0, 8, 0))];
+const RESOURCE_LIMITS_SINCE: Version = Version::new(0, 9, 2);
+const SINCE: &[(&str, Version)] = &[
+    ("queue_addressing_enabled", Version::new(0, 8, 0)),
+    ("quota_max_inbox_bytes", RESOURCE_LIMITS_SINCE),
+    ("inbox_disk_reserve_bytes", RESOURCE_LIMITS_SINCE),
+    ("limit_max_connections_per_ip", RESOURCE_LIMITS_SINCE),
+];
 
 /// Версия ноды, с которой она понимает настройку; `None` — понимает любая.
 pub fn since(key: &str) -> Option<Version> {
     SINCE.iter().find(|(k, _)| *k == key).map(|(_, v)| *v)
 }
 
-/// Настройки, которые нода понимает, и ключи, для неё слишком новые. Версия
-/// ноды неизвестна (тег без версии, агент не прислал образ) — отдаётся всё.
+/// Для образов без версии сохраняем прежнее поведение флага очередей.
+/// Новые лимиты отправляем только после подтверждения версии ноды.
 pub fn for_node(settings: Settings, node: Option<Version>) -> (Settings, Vec<String>) {
-    let Some(node) = node else {
-        return (settings, Vec::new());
-    };
-    let (kept, newer): (Settings, Settings) = settings
-        .into_iter()
-        .partition(|(key, _)| since(key).is_none_or(|v| node >= v));
+    let (kept, newer): (Settings, Settings) = settings.into_iter().partition(|(key, _)| {
+        since(key).is_none_or(|required| {
+            node.map_or(key == "queue_addressing_enabled", |v| v >= required)
+        })
+    });
     (kept, newer.into_keys().collect())
 }
 
@@ -275,6 +280,44 @@ mod tests {
         assert!(check_settings(&s).is_ok());
         s.insert("queue_addressing_enabled".into(), 2);
         assert!(check_settings(&s).is_err());
+    }
+
+    #[test]
+    fn resource_limits_follow_node_upgrades_and_rollbacks() {
+        let baseline = Settings::from([("limit_max_connections".into(), 100)]);
+        let mut settings = baseline.clone();
+        settings.insert("quota_max_inbox_bytes".into(), 1048576);
+        settings.insert("inbox_disk_reserve_bytes".into(), 65536);
+        settings.insert("limit_max_connections_per_ip".into(), 10);
+        let previous = render(&baseline, &[]).version;
+        for version in [
+            None,
+            Some("0.9.1"),
+            Some("0.9.2"),
+            Some("0.10.0"),
+            Some("0.9.1"),
+        ] {
+            let (kept, skipped) = for_node(settings.clone(), version.and_then(Version::parse));
+            let doc = render(&kept, &[]);
+            if matches!(version, Some("0.9.2" | "0.10.0")) {
+                assert!(skipped.is_empty());
+                assert_eq!(kept, settings);
+                assert_ne!(doc.version, previous);
+            } else {
+                assert_eq!(
+                    skipped,
+                    [
+                        "inbox_disk_reserve_bytes",
+                        "limit_max_connections_per_ip",
+                        "quota_max_inbox_bytes"
+                    ]
+                );
+                assert_eq!(doc.version, previous);
+                let file = RuntimeFile::parse(&doc.content).unwrap();
+                assert_eq!(file.settings, baseline);
+                file.overlay(&Default::default(), MAX_FRAME_LEN).unwrap();
+            }
+        }
     }
 
     #[test]

@@ -737,3 +737,110 @@ async fn queue_addressing_is_a_flag_older_nodes_do_not_get() {
         );
     }
 }
+
+#[tokio::test]
+async fn resource_limits_match_the_linked_backend_catalog() {
+    let h = Harness::new().await;
+    let (_, body) = h.call("GET", "/catalog", None).await;
+    let settings = body["settings"].as_array().unwrap();
+    let limits = [
+        "inbox_disk_reserve_bytes",
+        "limit_max_connections_per_ip",
+        "quota_max_inbox_bytes",
+    ];
+    let mut overrides = json!({"limit_max_connections": 100});
+    for key in limits {
+        overrides[key] = if key == "limit_max_connections_per_ip" {
+            json!(10)
+        } else {
+            json!(1048576)
+        };
+    }
+    // До смены Git-тега панель должна отклонять эти настройки ещё при записи.
+    if !settings
+        .iter()
+        .any(|s| limits.iter().any(|k| s["key"] == *k))
+    {
+        assert!(
+            std::env::var_os("TRUSTME_TEST_RESOURCE_LIMITS").is_none(),
+            "local catalog missing resource limits"
+        );
+        let (status, _) = h
+            .call(
+                "POST",
+                "/profiles",
+                Some(json!({"name":"limits", "settings": overrides})),
+            )
+            .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        return;
+    }
+    for key in limits {
+        let setting = settings.iter().find(|s| s["key"] == key).unwrap();
+        assert_eq!(setting["since"], "0.9.2");
+        assert_eq!(
+            setting["scope"],
+            if key == "limit_max_connections_per_ip" {
+                "hot"
+            } else {
+                "restart"
+            }
+        );
+    }
+    let (_, body) = h
+        .call(
+            "POST",
+            "/nodes/provision",
+            Some(json!({ "name": "Очереди", "public_host": "203.0.113.30" })),
+        )
+        .await;
+    let node = body["node_id"].as_str().unwrap().to_owned();
+    let token = body["enroll"]["token"].as_str().unwrap();
+    let (_, reply, _) = h
+        .send(
+            "POST",
+            "/agent/enroll",
+            Some(json!({ "token": token, "hostname": "vps", "arch": "x86_64", "tmnode_version": "0.7.0" })),
+            Some("x"),
+        )
+        .await;
+    let agent = reply["agent_token"].as_str().unwrap().to_owned();
+
+    let (status, body) = h
+        .call(
+            "PATCH",
+            &format!("/nodes/{node}"),
+            Some(json!({"overrides": overrides})),
+        )
+        .await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    for (image, supported) in [
+        (Some("node:v0.9.1"), false),
+        (Some("node:v0.9.2"), true),
+        (Some("node:v0.9.1"), false),
+        (Some("node:stable"), false),
+        (None, false),
+    ] {
+        let beat = json!({ "tmnode_version": "0.9.2", "node_image": image });
+        let (status, reply, _) = h
+            .send("POST", "/agent/heartbeat", Some(beat), Some(&agent))
+            .await;
+        assert_eq!(status, StatusCode::OK, "{reply}");
+        let doc = reply["runtime"]["content"].as_str().unwrap();
+        let file = trust_message_tcp::runtime::RuntimeFile::parse(doc).unwrap();
+        assert_eq!(file.settings["limit_max_connections"], 100);
+        for key in limits {
+            assert_eq!(
+                file.settings.contains_key(key),
+                supported,
+                "{image:?} {key}"
+            );
+        }
+        let (_, view) = h.call("GET", &format!("/nodes/{node}/runtime"), None).await;
+        assert_eq!(
+            view["unsupported"],
+            if supported { json!([]) } else { json!(limits) }
+        );
+        assert_eq!(view["desired_version"], reply["runtime"]["version"]);
+    }
+}

@@ -723,7 +723,7 @@ const en: Dictionary = {
     pendingRestartHint: "These settings take effect after the node restarts",
     unsupported: "Not sent: the node does not know them",
     unsupportedHint:
-      "These settings are set, but the node version is too old, so they were left out of runtime.toml. Update the node and the panel will send them",
+      "These settings were left out of runtime.toml. Check the node version and use a supported, versioned image tag",
     newNode: "New node",
     agent: {
       title: "tmnode agent",
