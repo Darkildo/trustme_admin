@@ -13,14 +13,18 @@ mkdir "$work/web"
 cp -R web/dist "$work/web/"
 cd "$work"
 python3 - "$backend" <<'PY'
-import json, pathlib, sys
+import json, pathlib, re, sys
 root = pathlib.Path(sys.argv[1])
-with open("patch.toml", "w") as out:
-    print('[patch."https://github.com/Darkildo/trustme_backend"]', file=out)
-    for name, path in [('trust_message_tcp', root), ('tmnode', root/'tmnode')]:
-        print(f'{name}.path = {json.dumps(str(path), ensure_ascii=False)}', file=out)
+manifest = pathlib.Path("Cargo.toml")
+source = manifest.read_text()
+for name, path in [('trust_message_tcp', root), ('tmnode', root/'tmnode')]:
+    local = name + " = { path = " + json.dumps(str(path), ensure_ascii=False) + " }"
+    source, count = re.subn(r"^" + name + r" = .*?$", lambda _: local, source, flags=re.M)
+    if count != 1:
+        raise SystemExit(f"Expected one dependency for {name}")
+manifest.write_text(source)
 PY
-cargo metadata --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" --offline --config patch.toml --format-version 1 >metadata.json
+cargo metadata --filter-platform "$(rustc -vV | sed -n 's/^host: //p')" --offline --format-version 1 >metadata.json
 python3 - "$backend" <<'PY'
 import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
@@ -30,4 +34,4 @@ for name, path in [('trust_message_tcp', root), ('tmnode', root/'tmnode')]:
     if actual != [str(path/'Cargo.toml')]:
         raise SystemExit(f'Expected local {name}, resolved {actual}')
 PY
-TRUSTME_TEST_RESOURCE_LIMITS=1 cargo test --offline --locked --config patch.toml --all-targets
+cargo test --offline --locked --all-targets

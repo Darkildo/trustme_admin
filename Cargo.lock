@@ -4070,8 +4070,8 @@ checksum = "fd3ca314f692efd6c868f8408f53fe444634a845f96c028b97d35f6a1f79f0ee"
 
 [[package]]
 name = "tmnode"
-version = "0.9.1"
-source = "git+https://github.com/Darkildo/trustme_backend?tag=v0.9.1#b1788b0b711c253888d66ef631c30fe1f606052f"
+version = "0.10.0"
+source = "git+https://github.com/Darkildo/trustme_backend?tag=v0.10.0#b6e2181f7c5332836fe7566f7967a930d4ee74ea"
 dependencies = [
  "anyhow",
  "fs2",
@@ -4410,8 +4410,8 @@ dependencies = [
 
 [[package]]
 name = "trust_message_tcp"
-version = "0.9.1"
-source = "git+https://github.com/Darkildo/trustme_backend?tag=v0.9.1#b1788b0b711c253888d66ef631c30fe1f606052f"
+version = "0.10.0"
+source = "git+https://github.com/Darkildo/trustme_backend?tag=v0.10.0#b6e2181f7c5332836fe7566f7967a930d4ee74ea"
 dependencies = [
  "anyhow",
  "async-nats",
@@ -4457,7 +4457,7 @@ dependencies = [
 
 [[package]]
 name = "trustme-admin"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "anyhow",
  "argon2",

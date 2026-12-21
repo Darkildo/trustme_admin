@@ -756,28 +756,9 @@ async fn resource_limits_match_the_linked_backend_catalog() {
             json!(1048576)
         };
     }
-    // До смены Git-тега панель должна отклонять эти настройки ещё при записи.
-    if !settings
-        .iter()
-        .any(|s| limits.iter().any(|k| s["key"] == *k))
-    {
-        assert!(
-            std::env::var_os("TRUSTME_TEST_RESOURCE_LIMITS").is_none(),
-            "local catalog missing resource limits"
-        );
-        let (status, _) = h
-            .call(
-                "POST",
-                "/profiles",
-                Some(json!({"name":"limits", "settings": overrides})),
-            )
-            .await;
-        assert_eq!(status, StatusCode::BAD_REQUEST);
-        return;
-    }
     for key in limits {
         let setting = settings.iter().find(|s| s["key"] == key).unwrap();
-        assert_eq!(setting["since"], "0.9.2");
+        assert_eq!(setting["since"], "0.10.0");
         assert_eq!(
             setting["scope"],
             if key == "limit_max_connections_per_ip" {
@@ -816,12 +797,13 @@ async fn resource_limits_match_the_linked_backend_catalog() {
     assert_eq!(status, StatusCode::OK, "{body}");
     for (image, supported) in [
         (Some("node:v0.9.1"), false),
-        (Some("node:v0.9.2"), true),
+        (Some("node:v0.9.2"), false),
+        (Some("node:v0.10.0"), true),
         (Some("node:v0.9.1"), false),
         (Some("node:stable"), false),
         (None, false),
     ] {
-        let beat = json!({ "tmnode_version": "0.9.2", "node_image": image });
+        let beat = json!({ "tmnode_version": "0.10.0", "node_image": image });
         let (status, reply, _) = h
             .send("POST", "/agent/heartbeat", Some(beat), Some(&agent))
             .await;

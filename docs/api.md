@@ -300,11 +300,9 @@ interface Setting {
 | Параметры | Минимальная версия | Тег без версии или нет `node_image` |
 |---|---|---|
 | `queue_addressing_enabled` | 0.8.0 | передаётся, как в прежних версиях панели |
-| `quota_max_inbox_bytes`, `inbox_disk_reserve_bytes`, `limit_max_connections_per_ip` | 0.9.2 | пропускаются |
+| `quota_max_inbox_bytes`, `inbox_disk_reserve_bytes`, `limit_max_connections_per_ip` | 0.10.0 | пропускаются |
 
-Новые лимиты появятся в каталоге после обновления зависимости бэкенда.
-Перед выпуском сверьте порог `RESOURCE_LIMITS_SINCE` с первым релизом ноды,
-содержащим эти параметры. Для локальной проверки после сборки `web/dist`
+Новые лимиты поддерживаются с версии ноды 0.10.0. Для локальной проверки после сборки `web/dist`
 запустите `scripts/test-local-backend.sh ../trustme_backend` с заполненным
 кешем Cargo. Скрипт проверяет обе зависимости в отдельной копии панели.
 

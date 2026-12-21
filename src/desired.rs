@@ -27,7 +27,7 @@ pub type Settings = BTreeMap<String, u64>;
 /// С какой версии нода знает настройку. Незнакомое имя в `runtime.toml`
 /// нода не пропускает и отвергает весь файл, поэтому ноде старше такие
 /// настройки не отдаются: она остаётся на своём умолчании.
-const RESOURCE_LIMITS_SINCE: Version = Version::new(0, 9, 2);
+const RESOURCE_LIMITS_SINCE: Version = Version::new(0, 10, 0);
 const SINCE: &[(&str, Version)] = &[
     ("queue_addressing_enabled", Version::new(0, 8, 0)),
     ("quota_max_inbox_bytes", RESOURCE_LIMITS_SINCE),
@@ -299,7 +299,7 @@ mod tests {
         ] {
             let (kept, skipped) = for_node(settings.clone(), version.and_then(Version::parse));
             let doc = render(&kept, &[]);
-            if matches!(version, Some("0.9.2" | "0.10.0")) {
+            if version == Some("0.10.0") {
                 assert!(skipped.is_empty());
                 assert_eq!(kept, settings);
                 assert_ne!(doc.version, previous);
