@@ -604,18 +604,6 @@ pub async fn runtime_view(
     })))
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn command_points_at_the_stable_installer() {
-        let cmd = install_command("https://admin.example.org", "tme_abc");
-        assert!(cmd.starts_with("curl -fsSL https://raw.githubusercontent.com/Darkildo/trustme_backend/stable/deploy/install.sh"));
-        assert!(cmd.ends_with("enroll --url https://admin.example.org --token tme_abc"));
-    }
-}
-
 #[derive(Deserialize)]
 pub struct SshIn {
     host: Option<String>,
@@ -780,4 +768,16 @@ pub async fn job(
     let jobs = state.jobs.lock().expect("jobs lock");
     let job = jobs.get(&id).ok_or_else(ApiError::not_found)?;
     Ok(Json(json!({ "job": job })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn command_points_at_the_stable_installer() {
+        let cmd = install_command("https://admin.example.org", "tme_abc");
+        assert!(cmd.starts_with("curl -fsSL https://raw.githubusercontent.com/Darkildo/trustme_backend/stable/deploy/install.sh"));
+        assert!(cmd.ends_with("enroll --url https://admin.example.org --token tme_abc"));
+    }
 }
